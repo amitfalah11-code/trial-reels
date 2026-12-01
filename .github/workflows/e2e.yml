@@ -1,0 +1,74 @@
+name: e2e
+run-name: e2e ${{ inputs.request_id || github.event_name }}
+
+# Full-path test, one line short of publishing. Runs on every deploy (push to
+# main) and from the guard on quiet days.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      request_id:
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+env:
+  META_APP_ID: ${{ secrets.META_APP_ID }}
+  META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: python3 -m unittest discover -s tests -v
+
+  full-path:
+    needs: unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    concurrency:
+      group: public-host
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: State, token, fresh URL, download, probe, upscale, encode
+        run: python3 -m trial_reels.e2e prepare
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          name: e2e
+      - uses: actions/deploy-pages@v4
+        with:
+          artifact_name: e2e
+      - name: Public HEAD + create container until FINISHED (no publish)
+        run: python3 -m trial_reels.e2e finish
+      - name: Frames for an eye check of burned-in captions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-frames
+          path: work/e2e-*.png
+          if-no-files-found: ignore
+      - name: Clear test file
+        if: always()
+        run: python3 -c "from trial_reels import storage; storage.reset_site()"
+      - if: always()
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          name: cleanup
+      - if: always()
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: cleanup

@@ -1,0 +1,44 @@
+name: bootstrap
+run-name: bootstrap ${{ inputs.request_id || github.event_name }}
+
+# Run once by hand, right after putting a fresh short-lived user token in the
+# META_SHORT_TOKEN secret. Builds the never-expiring page token, the catalog
+# and the initial state. Safe to re-run: an existing state is never replaced.
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pages: read
+
+env:
+  META_APP_ID: ${{ secrets.META_APP_ID }}
+  META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+  META_SHORT_TOKEN: ${{ secrets.META_SHORT_TOKEN }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create the state branch if it does not exist
+        run: |
+          if ! git ls-remote --exit-code --heads origin state >/dev/null; then
+            git config user.name trial-reels-bot
+            git config user.email bot@users.noreply.github.com
+            git checkout --orphan state
+            git rm -rqf .
+            echo "state for trial-reels (written by the bot)" > README.md
+            git add README.md && git commit -qm "state branch" && git push -q origin state
+            git checkout -q main
+          fi
+      - uses: ./.github/actions/setup
+        with:
+          media: "false"
+      - run: python3 -m trial_reels.bootstrap

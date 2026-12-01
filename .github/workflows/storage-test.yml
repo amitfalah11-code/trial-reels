@@ -1,0 +1,55 @@
+name: storage-test
+run-name: storage-test ${{ inputs.request_id || github.event_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      request_id:
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: public-host
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          state: "false"
+          media: "false"
+      - name: Write a fresh test file
+        run: python3 -m trial_reels.storage_check write
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          name: check
+      - uses: actions/deploy-pages@v4
+        with:
+          artifact_name: check
+      - name: Public HEAD with size compare
+        run: python3 -m trial_reels.storage_check verify
+      - name: Delete the test file
+        if: always()
+        run: python3 -c "from trial_reels import storage; storage.reset_site()"
+      - if: always()
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          name: cleanup
+      - if: always()
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: cleanup

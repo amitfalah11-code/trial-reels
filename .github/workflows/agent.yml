@@ -1,0 +1,83 @@
+name: agent
+run-name: agent ${{ inputs.request_id || github.event_name }}
+
+# Israel 10:03 / 14:03 / 18:03. GitHub cron is UTC, so both the winter (+2) and
+# summer (+3) hours are listed. The off-season runs are harmless: the target is
+# cumulative, so a run before its hour finds nothing to do.
+on:
+  schedule:
+    - cron: "3 7,8,11,12,15,16 * * *"
+  workflow_dispatch:
+    inputs:
+      request_id:
+        description: correlation id (used by the guard)
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+  issues: write
+  actions: read
+
+env:
+  META_APP_ID: ${{ secrets.META_APP_ID }}
+  META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+  GH_TOKEN: ${{ github.token }}
+  ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+  SMTP_HOST: ${{ secrets.SMTP_HOST }}
+  SMTP_USER: ${{ secrets.SMTP_USER }}
+  SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    concurrency:
+      group: public-host
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: Prepare (lock, intake, select, download, build variants)
+        id: prep
+        run: python3 -m trial_reels.agent prepare
+
+      - name: Upload media bundle
+        if: steps.prep.outputs.has_work == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          name: media
+      - name: Deploy all of today's files in one action
+        if: steps.prep.outputs.has_work == 'true'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: media
+
+      - name: Publish as trial reels and verify each one
+        if: steps.prep.outputs.has_work == 'true'
+        run: python3 -m trial_reels.agent publish
+
+      - name: Clear public files
+        if: always() && steps.prep.outputs.has_work == 'true'
+        run: python3 -c "from trial_reels import storage; storage.reset_site()"
+      - name: Upload empty bundle
+        if: always() && steps.prep.outputs.has_work == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          name: cleanup
+      - name: Deploy empty site (deletes today's videos)
+        if: always() && steps.prep.outputs.has_work == 'true'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: cleanup
+
+      - name: Release lock
+        if: always() && steps.prep.outputs.busy != 'true'
+        run: python3 -m trial_reels.agent release

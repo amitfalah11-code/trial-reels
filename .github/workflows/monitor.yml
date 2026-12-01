@@ -1,0 +1,34 @@
+name: monitor
+run-name: monitor ${{ inputs.request_id || github.event_name }}
+
+# Israel ~21:45 (winter) / 22:45 (summer)
+on:
+  schedule:
+    - cron: "45 19 * * *"
+  workflow_dispatch:
+    inputs:
+      request_id:
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  issues: write
+  actions: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+  SMTP_HOST: ${{ secrets.SMTP_HOST }}
+  SMTP_USER: ${{ secrets.SMTP_USER }}
+  SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+
+jobs:
+  monitor:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          media: "false"
+      - run: python3 -m trial_reels.monitor

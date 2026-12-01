@@ -1,0 +1,8 @@
+{
+ "_note": "Every scheduled workflow must be listed here. An agent missing from this list is not monitored, and the monitor raises an alert about it. 'installed' stops the monitor from judging slots from before the agent existed.",
+ "agents": [
+  {"name": "trial-reels-agent", "workflow": "agent.yml", "slots": ["10:00", "14:00", "18:00"], "window_hours": 3, "installed": "2026-12-02T00:00:00+02:00"},
+  {"name": "trial-reels-guard", "workflow": "guard.yml", "slots": ["11:30", "15:30", "19:30"], "window_hours": 3, "installed": "2026-12-02T00:00:00+02:00"},
+  {"name": "trial-reels-monitor", "workflow": "monitor.yml", "slots": ["21:45"], "window_hours": 4, "installed": "2026-12-02T00:00:00+02:00", "watched_by": "trial-reels-guard"}
+ ]
+}

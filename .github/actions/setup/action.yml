@@ -1,0 +1,39 @@
+name: setup
+description: State branch checkout, ffmpeg, public URL, and the build-time codec check
+inputs:
+  state:
+    description: check out the state branch
+    default: "true"
+  media:
+    description: install ffmpeg and run the codec selfcheck
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - name: Check out state branch
+      if: inputs.state == 'true'
+      uses: actions/checkout@v4
+      with:
+        ref: state
+        path: .state
+    - name: Install ffmpeg
+      if: inputs.media == 'true'
+      shell: bash
+      run: |
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq ffmpeg >/dev/null
+    - name: Resolve tool paths and public URL
+      shell: bash
+      run: |
+        echo "TR_FFMPEG=$(command -v ffmpeg || echo ffmpeg)" >> "$GITHUB_ENV"
+        echo "TR_FFPROBE=$(command -v ffprobe || echo ffprobe)" >> "$GITHUB_ENV"
+        echo "TR_OPENSSL=$(command -v openssl)" >> "$GITHUB_ENV"
+        echo "TR_GIT=$(command -v git)" >> "$GITHUB_ENV"
+        echo "TR_GH=$(command -v gh)" >> "$GITHUB_ENV"
+        url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url 2>/dev/null || true)
+        if [ -z "$url" ]; then echo "::warning::GitHub Pages is not enabled"; fi
+        echo "TR_PUBLIC_BASE_URL=${url%/}" >> "$GITHUB_ENV"
+    - name: Build-time codec check
+      if: inputs.media == 'true'
+      shell: bash
+      run: python3 -m trial_reels.selfcheck

@@ -1,0 +1,32 @@
+name: exclude
+run-name: exclude ${{ inputs.shortcode }}
+
+# Take a reel out of rotation (or put it back), by its Instagram code,
+# e.g. instagram.com/reel/DAbc123xyz -> DAbc123xyz
+on:
+  workflow_dispatch:
+    inputs:
+      shortcode:
+        description: Instagram code of the reel
+        required: true
+      action:
+        type: choice
+        options: [exclude, include]
+        default: exclude
+
+permissions:
+  contents: write
+
+jobs:
+  exclude:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: state
+          path: .state
+      - env:
+          SC: ${{ inputs.shortcode }}
+          ACT: ${{ inputs.action }}
+        run: python3 -m trial_reels.exclude "$SC" "$ACT"
