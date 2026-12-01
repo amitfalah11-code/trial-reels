@@ -22,7 +22,7 @@
      `instagram_basic, instagram_content_publish, instagram_manage_insights, pages_show_list, pages_read_engagement, business_management`
    - לא חובה: `ALERT_EMAIL_TO`, `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`. גם בלעדיהם כל התראה נפתחת כ-Issue במאגר, ו-GitHub שולח עליה מייל.
 4. Actions → bootstrap → Run workflow. צריך להריץ אותו תוך שעה מיצירת הטוקן הקצר.
-   ההרצה בונה טוקן עמוד שלא פג, את הקטלוג מ-2024 ואת המצב הראשוני.
+   ההרצה בונה טוקן עמוד שלא פג, את הקטלוג מיוני 2025 ואת המצב הראשוני.
 5. Actions → e2e → Run workflow. זה המסלול המלא עד שורה אחת לפני הפרסום.
 
 אם תחליף סיסמה בפייסבוק: טוקן קצר חדש ב-`META_SHORT_TOKEN`, ואז להריץ שוב את bootstrap. ההרצה מחליפה רק את הטוקן, והמצב לא נגרע.

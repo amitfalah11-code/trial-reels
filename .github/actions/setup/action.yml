@@ -20,8 +20,12 @@ runs:
       if: inputs.media == 'true'
       shell: bash
       run: |
-        sudo apt-get update -qq
-        sudo apt-get install -y -qq ffmpeg >/dev/null
+        # man-db rebuilds its index on every install and can take 20 minutes on
+        # GitHub runners; turn it off before installing
+        sudo rm -f /var/lib/man-db/auto-update
+        export DEBIAN_FRONTEND=noninteractive
+        sudo -E apt-get update -qq
+        sudo -E apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
     - name: Resolve tool paths and public URL
       shell: bash
       run: |

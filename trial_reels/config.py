@@ -43,12 +43,12 @@ PUBLIC_BASE_URL = _env("TR_PUBLIC_BASE_URL", "").rstrip("/")
 # Meta
 GRAPH_VERSION = _env("TR_GRAPH_VERSION", "v23.0")
 GRAPH_BASE = _env("TR_GRAPH_BASE", f"https://graph.facebook.com/{GRAPH_VERSION}")
-META_APP_ID = os.environ.get("META_APP_ID", "")
-META_APP_SECRET = os.environ.get("META_APP_SECRET", "")
+META_APP_ID = os.environ.get("META_APP_ID", "").strip()
+META_APP_SECRET = os.environ.get("META_APP_SECRET", "").strip()
 IG_USERNAME = _env("TR_IG_USERNAME", "amitfalahh")
 
 # Rules (the four non-negotiables live in selection.py; numbers here)
-CATALOG_SINCE = _env("TR_CATALOG_SINCE", "2024-01-01")
+CATALOG_SINCE = _env("TR_CATALOG_SINCE", "2025-06-01")
 MAX_ROUNDS = int(_env("TR_MAX_ROUNDS", "3"))
 MIN_GAP_DAYS = int(_env("TR_MIN_GAP_DAYS", "7"))
 # cumulative targets: (hour, minute) local -> uploads that must exist today by then

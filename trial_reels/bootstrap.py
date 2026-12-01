@@ -34,7 +34,7 @@ def main():
             return 1
         state.save_catalog({"items": items, "built": st["initialized_at"]}, f"catalog: {len(items)} reels")
         state.save_state(st, "state: initialized")
-        print(f"catalog built: {len(items)} reels since 2024")
+        print(f"catalog built: {len(items)} reels since {meta.config.CATALOG_SINCE}")
         return 0
     except Exception:
         traceback.print_exc()
