@@ -231,5 +231,12 @@ class Guard(unittest.TestCase):
             self.assertIn("תקלה", sent[0])
 
 
+class SelfCheck(unittest.TestCase):
+    def test_build_time_check_passes_with_real_tools(self):
+        # runs the exact production selfcheck, so a wrong tool flag fails CI, not a live run
+        from trial_reels import selfcheck
+        self.assertEqual(selfcheck.main(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

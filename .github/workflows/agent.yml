@@ -1,12 +1,13 @@
 name: agent
 run-name: agent ${{ inputs.request_id || github.event_name }}
 
-# Israel 10:03 / 14:03 / 18:03. GitHub cron is UTC, so both the winter (+2) and
-# summer (+3) hours are listed. The off-season runs are harmless: the target is
-# cumulative, so a run before its hour finds nothing to do.
+# GitHub delays and sometimes drops scheduled runs, so the agent tries every
+# 20 minutes from 09:00 to 20:00 Israel time (UTC hours cover winter and summer).
+# The target is cumulative (3 by 10:00, 5 by 14:00, 7 by 18:00), so a run that
+# finds nothing due exits quickly, and a skipped run is made up by the next one.
 on:
   schedule:
-    - cron: "3 7,8,11,12,15,16 * * *"
+    - cron: "7,27,47 6-17 * * *"
   workflow_dispatch:
     inputs:
       request_id:

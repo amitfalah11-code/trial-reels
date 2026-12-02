@@ -11,10 +11,9 @@ from . import config, video
 
 
 def main():
-    for name, path in [("ffmpeg", config.FFMPEG), ("ffprobe", config.FFPROBE),
-                       ("openssl", config.OPENSSL), ("git", config.GIT)]:
-        r = subprocess.run([path, "-version" if name != "openssl" else "version"],
-                           capture_output=True, text=True)
+    for name, path, arg in [("ffmpeg", config.FFMPEG, "-version"), ("ffprobe", config.FFPROBE, "-version"),
+                            ("openssl", config.OPENSSL, "version"), ("git", config.GIT, "--version")]:
+        r = subprocess.run([path, arg], capture_output=True, text=True)
         if r.returncode != 0:
             print(f"FAIL {name} at {path}")
             return 1
