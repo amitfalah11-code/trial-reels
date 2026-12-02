@@ -27,7 +27,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: sudo rm -f /var/lib/man-db/auto-update && sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
+      - uses: ./.github/actions/setup
+        with:
+          state: "false"
       - run: python3 -m unittest discover -s tests -v
 
   full-path:
