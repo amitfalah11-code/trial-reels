@@ -22,15 +22,23 @@ def prepare():
     cat = state.load_catalog()
     tok = meta.load_token()
     meta.check_token(tok)
-    elig = selection.eligible(cat, st, now_utc())
-    if elig:
-        c = elig[0]
-        k, media_id, rnd, sc = c.key, c.media_id, c.round_no, c.shortcode
-    else:  # nothing eligible today: still exercise the path on the newest catalog item
-        k, item = max(cat["items"].items(), key=lambda kv: kv[1]["posted_at"])
-        media_id, rnd, sc = item["media_id"], 3, item["shortcode"]
+    # candidates: eligible ones first, then the newest catalog items; skip any that
+    # Instagram serves no file for (the agent takes those out of rotation itself)
+    cands = [(c.key, c.media_id, c.round_no, c.shortcode) for c in selection.eligible(cat, st, now_utc())]
+    for k, item in sorted(cat["items"].items(), key=lambda kv: kv[1]["posted_at"], reverse=True):
+        if k not in st.get("unavailable", {}):
+            cands.append((k, item["media_id"], 3, item["shortcode"]))
+    url = None
+    for k, media_id, rnd, sc in cands[:8]:
+        try:
+            url = meta.fresh_media_url(tok, media_id)
+            break
+        except meta.MetaError as e:
+            print(f"e2e: {sc} has no file ({e}), trying the next reel")
+    if not url:
+        raise RuntimeError("no reel with a downloadable file among 8 candidates")
     rnd = 3 if rnd == 1 else rnd   # prefer a re-encoding round so ffmpeg runs for real
-    src = video.download(meta.fresh_media_url(tok, media_id), config.WORK_DIR / "e2e.src.mp4")
+    src = video.download(url, config.WORK_DIR / "e2e.src.mp4")
     out = config.WORK_DIR / "e2e.out.mp4"
     info = video.build_variant(src, rnd, out)
     video.snapshot(src, config.WORK_DIR / "e2e-before.png")
