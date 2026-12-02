@@ -36,6 +36,7 @@ def eligible(catalog, st, now: datetime):
     """All reels allowed to go up right now, best first."""
     today = local_date(now)
     excluded = {k.lower() for k in st.get("excluded", [])}
+    excluded |= set(st.get("unavailable", {}))   # Instagram serves no file for these
     out = []
     for k, item in catalog["items"].items():
         if k in excluded:                                   # 1. manually removed

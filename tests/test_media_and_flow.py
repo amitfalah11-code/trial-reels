@@ -85,13 +85,13 @@ class FakeMeta:
 
 
 class AgentFlow(unittest.TestCase):
-    def run_agent(self, now, fake, src_video):
+    def run_agent(self, now, fake, src_video, url=None):
         with mock.patch.dict("os.environ", {"TR_NOW": now.isoformat(),
                                             "TR_LOCK_TOKEN_FILE": str(config.WORK_DIR / "lt")}), \
              mock.patch.object(agent, "LOCK_TOKEN_FILE", config.WORK_DIR / "lt"), \
              mock.patch.object(meta, "load_token", return_value={"page_token": "t", "ig_user_id": "u"}), \
              mock.patch.object(meta, "publishing_quota", return_value=0), \
-             mock.patch.object(meta, "fresh_media_url", side_effect=lambda t, m: f"https://cdn/{m}"), \
+             mock.patch.object(meta, "fresh_media_url", side_effect=url or (lambda t, m: f"https://cdn/{m}")), \
              mock.patch.object(video, "download", side_effect=lambda u, d: Path(shutil.copyfile(src_video, d))), \
              mock.patch.object(agent.catalog_mod, "ingest_new", return_value=[]), \
              mock.patch.object(storage, "verify_public", return_value=(True, (200, 1, "video/mp4"))), \
@@ -240,3 +240,25 @@ class SelfCheck(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Unavailable(unittest.TestCase):
+    def test_reel_without_file_is_replaced_and_removed_from_rotation(self):
+        with TempState() as root:
+            src = make_video(root / "src.mp4", 1080, 1920, seconds=2)
+            state.save_catalog({"items": {"a": item("A", views=900), "b": item("B", views=100),
+                                          "c": item("C", views=50), "d": item("D", views=10)}}, "c")
+            state.save_state({"initialized_at": "x", "uploads": {}, "excluded": []}, "s")
+            fake = FakeMeta()
+
+            def url(t, m):
+                if m == "id_A":
+                    raise meta.MetaError("no media_url for id_A")
+                return f"https://cdn/{m}"
+            rc = AgentFlow.run_agent(self, datetime(2026, 12, 2, 10, 4, tzinfo=config.TZ), fake, src, url=url)
+            self.assertEqual(rc, (0, 0, 0))                       # not a failure: target met
+            st = state.load_state()
+            self.assertEqual(sorted(st["uploads"]), ["b", "c", "d"])
+            self.assertIn("a", st["unavailable"])
+            self.assertNotIn("a", [c.key for c in __import__("trial_reels.selection").selection.eligible(
+                state.load_catalog(), st, datetime(2026, 12, 20, 10, 4, tzinfo=config.TZ))])

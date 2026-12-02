@@ -93,6 +93,16 @@ def prepare():
                       f"{info['source']['width']}x{info['source']['height']} -> "
                       f"{info['output']['width']}x{info['output']['height']}")
                 src.unlink(missing_ok=True)
+            except meta.MetaError as e:
+                if "no media_url" in str(e):
+                    # Instagram withholds the file (typically licensed music): permanent,
+                    # so take it out of rotation instead of retrying it every day
+                    st.setdefault("unavailable", {})[c.key] = f"{now.date()}: no media_url"
+                    state.save_state(st, f"unavailable: {c.shortcode} (no media_url)")
+                    print(f"::notice::{c.shortcode} has no downloadable file; removed from rotation")
+                else:
+                    plan["errors"].append(f"{c.shortcode}: {e}")
+                    print(f"::warning::skip {c.shortcode}: {e}")
             except Exception as e:  # one bad reel must not block the others
                 plan["errors"].append(f"{c.shortcode}: {e}")
                 print(f"::warning::skip {c.shortcode}: {e}")
@@ -157,9 +167,13 @@ def publish():
     for sc, rnd, mid, feed, link, o in rows:
         _summary(f"| {sc} | {rnd} | {mid} | {feed} | {o['width']}x{o['height']} | {link} |")
     _summary(f"\nהיום הועלו {state.uploads_today(st, now_utc())} מתוך יעד {selection.target_for(now_utc())}")
+    met = state.uploads_today(st, now_utc()) >= selection.target_for(now_utc())
     for f in failures:
-        print(f"::error::{f}")
-    return 1 if failures else 0
+        print(f"::error::{f}" if not met or "is_shared_to_feed" in f else f"::warning::{f}")
+    # a skipped reel that another one replaced is not a failure; a missed target or
+    # a reel that reached the feed is
+    hard = [f for f in failures if "is_shared_to_feed" in f]
+    return 1 if (hard or (failures and not met)) else 0
 
 
 def _verify_trial(tok, media_id, tries=6):
